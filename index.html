@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>ArtSpace — Artist Social with Auth</title>
+  <!-- Tailwind + Font Awesome + Google Fonts -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Inter', sans-serif; }
+    body { background: #f9f7f3; }
+    .card-hover { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+    .card-hover:hover { transform: translateY(-3px); box-shadow: 0 20px 25px -12px rgba(0, 0, 0, 0.1); }
+    .like-active { color: #ef4444; }
+    .comment-item:hover { background-color: #fef9e6; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #e9e5dd; border-radius: 10px; }
+    ::-webkit-scrollbar-thumb { background: #c0b7a8; border-radius: 10px; }
+    .auth-transition { transition: all 0.2s ease; }
+  </style>
+</head>
+<body class="antialiased">
+
+  <div class="max-w-3xl mx-auto px-4 py-6 md:py-8">
+    <!-- ========== AUTH SECTION (shown when logged out) ========== -->
+    <div id="authContainer" class="mb-6">
+      <div class="bg-white rounded-2xl shadow-xl border border-amber-100 overflow-hidden max-w-md mx-auto">
+        <div class="bg-gradient-to-r from-amber-700 to-stone-700 px-6 py-4">
+          <h2 class="text-white text-xl font-bold flex items-center gap-2"><i class="fas fa-palette"></i> ArtSpace · Artist Collective</h2>
+          <p class="text-amber-100 text-sm">Join to share, like & critique</p>
+        </div>
+        <div class="p-6">
+          <!-- Tab buttons -->
+          <div class="flex gap-2 mb-5 border-b border-amber-200">
+            <button id="showLoginBtn" class="py-2 px-5 font-medium text-amber-700 border-b-2 border-amber-600 transition">Log in</button>
+            <button id="showSignupBtn" class="py-2 px-5 font-medium text-stone-500 hover:text-amber-600 transition">Sign up</button>
+          </div>
+          <!-- Login Form -->
+          <div id="loginForm" class="space-y-4">
+            <div>
+              <label class="block text-sm font-medium text-stone-700">Username</label>
+              <input type="text" id="loginUsername" placeholder="e.g., LunaRivera" class="mt-1 w-full p-2 border border-stone-200 rounded-xl focus:ring-2 focus:ring-amber-400 outline-none">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-stone-700">Password (demo: any)</label>
+              <input type="password" id="loginPassword" placeholder="••••••" class="mt-1 w-full p-2 border border-stone-200 rounded-xl focus:ring-2 focus:ring-amber-400 outline-none">
+            </div>
+            <button id="doLoginBtn" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold py-2 rounded-xl transition flex items-center justify-center gap-2"><i class="fas fa-sign-in-alt"></i> Enter Studio</button>
+            <p class="text-xs text-stone-400 text-center mt-3">✨ Demo accounts: ZaraChen, MarcusK, LunaRivera, SophieMoon (any password)</p>
+          </div>
+          <!-- Signup Form (initially hidden) -->
+          <div id="signupForm" class="space-y-4 hidden">
+            <div>
+              <label class="block text-sm font-medium text-stone-700">Username *</label>
+              <input type="text" id="signupUsername" placeholder="unique handle" class="mt-1 w-full p-2 border border-stone-200 rounded-xl focus:ring-2 focus:ring-amber-400">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-stone-700">Display Name (artist name)</label>
+              <input type="text" id="signupDisplayName" placeholder="How others see you" class="mt-1 w-full p-2 border border-stone-200 rounded-xl">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-stone-700">Password</label>
+              <input type="password" id="signupPassword" placeholder="at least 3 chars" class="mt-1 w-full p-2 border border-stone-200 rounded-xl">
+            </div>
+            <button id="doSignupBtn" class="w-full bg-stone-600 hover:bg-stone-700 text-white font-semibold py-2 rounded-xl transition flex items-center justify-center gap-2"><i class="fas fa-user-plus"></i> Create Profile</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== MAIN APP (logged in view) ========== -->
+    <div id="appContainer" class="hidden">
+      <!-- Header with user context -->
+      <div class="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-amber-200 pb-4">
+        <div>
+          <h1 class="text-3xl font-bold bg-gradient-to-r from-amber-800 to-stone-700 bg-clip-text text-transparent">
+            🎨 ArtSpace
+          </h1>
+          <p class="text-stone-500 text-sm">exclusive artist collective · post · like · comment</p>
+        </div>
+        <div class="flex items-center gap-3 bg-white/70 backdrop-blur-sm p-2 rounded-2xl shadow-sm">
+          <div class="flex items-center gap-2">
+            <i class="fas fa-user-circle text-amber-600 text-xl"></i>
+            <span class="text-sm font-semibold text-stone-700" id="currentUserDisplay"></span>
+          </div>
+          <button id="logoutBtn" class="text-xs bg-stone-200 hover:bg-stone-300 text-stone-700 px-3 py-1 rounded-full transition flex items-center gap-1"><i class="fas fa-sign-out-alt"></i> Logout</button>
+          <button id="resetDemoBtn" class="text-xs bg-amber-100 hover:bg-amber-200 text-amber-800 px-3 py-1 rounded-full transition flex items-center gap-1"><i class="fas fa-database"></i> Reset demo</button>
+        </div>
+      </div>
+
+      <!-- Create Post Card -->
+      <div class="bg-white rounded-2xl shadow-md border border-amber-100 p-5 mb-8 card-hover">
+        <h2 class="font-semibold text-stone-800 flex items-center gap-2 text-lg"><i class="fas fa-feather-alt text-amber-500"></i> Share your artwork</h2>
+        <div class="mt-3 space-y-3">
+          <textarea id="postContent" rows="2" placeholder="Describe your latest piece, inspiration, or medium..." class="w-full p-3 border border-stone-200 rounded-xl focus:ring-2 focus:ring-amber-300 outline-none resize-none"></textarea>
+          <div class="flex gap-2 items-center">
+            <i class="fas fa-image text-stone-400"></i>
+            <input type="text" id="postImageUrl" placeholder="Image URL (optional)" class="flex-1 p-2 border border-stone-200 rounded-xl text-sm focus:ring-2 focus:ring-amber-300">
+          </div>
+          <button id="createPostBtn" class="w-full md:w-auto bg-amber-600 hover:bg-amber-700 text-white font-medium py-2.5 px-6 rounded-xl transition flex items-center justify-center gap-2"><i class="fas fa-plus-circle"></i> Publish post</button>
+        </div>
+        <p class="text-xs text-stone-400 mt-3 flex items-center gap-1"><i class="fas fa-database"></i> Data persists with users & relations (localStorage DB)</p>
+      </div>
+
+      <!-- Feed Section -->
+      <div class="mb-4 flex items-center justify-between">
+        <h2 class="text-xl font-bold text-stone-800 flex items-center gap-2"><i class="fas fa-rss text-amber-500"></i> Artist feed</h2>
+        <span class="text-xs bg-stone-100 px-3 py-1 rounded-full text-stone-500" id="postCounter">0 posts</span>
+      </div>
+      <div id="postsContainer" class="space-y-6"></div>
+    </div>
+  </div>
+
+  <script>
+    // ======================== BACKEND & DATABASE THINKING ========================
+    // Data models:
+    // Users: { userId, username, displayName, password (plain for demo), createdAt }
+    // Posts: { id, userId, artistName (denorm), content, imageUrl, createdAt, likes: [userId], comments: [{ id, userId, artistName, text, createdAt }] }
+    // Storage: localStorage keys: "artspace_users", "artspace_posts", "artspace_session"
+    // Auth: simple mock (password optional, but shows real flow)
+    
+    // ---------- GLOBAL STATE ----------
+    let currentUser = null;          // { userId, username, displayName }
+    let posts = [];                  // array of post objects
+    let users = [];                 // array of user objects
+
+    // DOM elements (auth & app)
+    const authContainer = document.getElementById('authContainer');
+    const appContainer = document.getElementById('appContainer');
+    const loginFormDiv = document.getElementById('loginForm');
+    const signupFormDiv = document.getElementById('signupForm');
+    const showLoginBtn = document.getElementById('showLoginBtn');
+    const showSignupBtn = document.getElementById('showSignupBtn');
+    const doLoginBtn = document.getElementById('doLoginBtn');
+    const doSignupBtn = document.getElementById('doSignupBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const resetDemoBtn = document.getElementById('resetDemoBtn');
+    const createPostBtn = document.getElementById('createPostBtn');
+    const postContent = document.getElementById('postContent');
+    const postImageUrl = document.getElementById('postImageUrl');
+    const postsContainer = document.getElementById('postsContainer');
+    const postCounterSpan = document.getElementById('postCounter');
+    const currentUserDisplaySpan = document.getElementById('currentUserDisplay');
+
+    // Helper: format relative time
+    function formatRelativeTime(isoString) {
+      const date = new Date(isoString);
+      const now = new Date();
+      const diffMs = now - date;
+      const diffMins = Math.floor(diffMs / 60000);
+      const diffHours = Math.floor(diffMs / 3600000);
+      const diffDays = Math.floor(diffMs / 86400000);
+      if (diffMins < 1) return 'just now';
+      if (diffMins < 60) return `${diffMins} min ago`;
+      if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+      if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/[&<>]/g, function(m) {
+        if (m === '&') return '&amp;';
+        if (m === '<') return '&lt;';
+        if (m === '>') return '&gt;';
+        return m;
+      });
+    }
+
+    // ---------- DATABASE PERSISTENCE ----------
+    function saveUsers() { localStorage.setItem('artspace_users', JSON.stringify(users)); }
+    function savePosts() { localStorage.setItem('artspace_posts', JSON.stringify(posts)); }
+    function loadUsers() {
+      const stored = localStorage.getItem('artspace_users');
+      if (stored) users = JSON.parse(stored);
+      else seedDefaultUsers();
+    }
+    function loadPosts() {
+      const stored = localStorage.getItem('artspace_posts');
+      if (stored) posts = JSON.parse(stored);
+      else seedDefaultPosts();
+      // Ensure data integrity: migrate old schema if needed (likes as strings -> userIds)
+      migratePostSchema();
+      savePosts();
+    }
+
+    // Migration: convert legacy posts (likes stored as artistNames) to userIds, and attach userId to comments
+    function migratePostSchema() {
+      let needsSave = false;
+      for (let post of posts) {
+        // migrate likes: if first like is string (artistName) convert to userId
+        if (post.likes && post.likes.length > 0 && typeof post.likes[0] === 'string' && !post.likes[0].startsWith('user_')) {
+          const newLikes = [];
+          for (let likeName of post.likes) {
+            const user = users.find(u => u.displayName === likeName || u.username === likeName);
+            if (user) newLikes.push(user.userId);
+            else {
+              // fallback: create temp user?
+              const fallbackUser = users.find(u => u.displayName === likeName);
+              if (fallbackUser) newLikes.push(fallbackUser.userId);
+            }
+          }
+          post.likes = newLikes;
+          needsSave = true;
+        }
+        // migrate comments: ensure each comment has userId field
+        if (post.comments) {
+          for (let comment of post.comments) {
+            if (!comment.userId) {
+              const authorUser = users.find(u => u.displayName === comment.artistName);
+              if (authorUser) comment.userId = authorUser.userId;
+              else {
+                // create ghost user? assign to first user
+                if (users.length) comment.userId = users[0].userId;
+                else comment.userId = "user_default";
+              }
+              needsSave = true;
+            }
+          }
+        }
+        // ensure post has userId field
+        if (!post.userId) {
+          const owner = users.find(u => u.displayName === post.artistName);
+          if (owner) post.userId = owner.userId;
+          else if (users.length) post.userId = users[0].userId;
+          needsSave = true;
+        }
+      }
+      if (needsSave) savePosts();
+    }
+
+    // Seed default users (artist profiles)
+    function seedDefaultUsers() {
+      users = [
+        { userId: "user_1001", username: "ZaraChen", displayName: "Zara Chen", password: "art", createdAt: new Date().toISOString() },
+        { userId: "user_1002", username: "MarcusK", displayName: "Marcus K.", password: "art", createdAt: new Date().toISOString() },
+        { userId: "user_1003", username: "LunaRivera", displayName: "Luna Rivera", password: "art", createdAt: new Date().toISOString() },
+        { userId: "user_1004", username: "SophieMoon", displayName: "Sophie Moon", password: "art", createdAt: new Date().toISOString() }
+      ];
+      saveUsers();
+    }
+
+    function seedDefaultPosts() {
+      const now = new Date();
+      posts = [
+        {
+          id: "post_1001",
+          userId: "user_1001",
+          artistName: "Zara Chen",
+          content: "‘Melting Horizons’ — oil on canvas, exploring the boundary between dream and memory. Would love feedback!",
+          imageUrl: "https://images.unsplash.com/photo-1579783902614-a3fb3927c6a5?w=600&h=400&fit=crop",
+          createdAt: new Date(now - 2 * 86400000).toISOString(),
+          likes: ["user_1003", "user_1002"],
+          comments: [
+            { id: "c1", userId: "user_1002", artistName: "Marcus K.", text: "The depth is incredible! 🔥", createdAt: new Date(now - 1.5 * 86400000).toISOString() },
+            { id: "c2", userId: "user_1003", artistName: "Luna Rivera", text: "Your brushwork is so expressive. Love it!", createdAt: new Date(now - 1 * 86400000).toISOString() }
+          ]
+        },
+        {
+          id: "post_1002",
+          userId: "user_1002",
+          artistName: "Marcus K.",
+          content: "Digital collage 'Urban Echoes' — mixed media with vintage textures. Inspired by city nights.",
+          imageUrl: "https://images.unsplash.com/photo-1541701494587-cb58502866ab?w=600&h=400&fit=crop",
+          createdAt: new Date(now - 3 * 86400000).toISOString(),
+          likes: ["user_1001", "user_1003", "user_1004"],
+          comments: [
+            { id: "c3", userId: "user_1004", artistName: "Sophie Moon", text: "The atmosphere is mesmerizing!", createdAt: new Date(now - 2 * 86400000).toISOString() }
+          ]
+        },
+        {
+          id: "post_1003",
+          userId: "user_1003",
+          artistName: "Luna Rivera",
+          content: "New watercolor series 'Botanical Dreams' — experimenting with fluid pigments.",
+          imageUrl: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&h=400&fit=crop",
+          createdAt: new Date(now - 1 * 86400000).toISOString(),
+          likes: ["user_1002", "user_1001"],
+          comments: [
+            { id: "c4", userId: "user_1001", artistName: "Zara Chen", text: "Such delicate transitions! 🌿", createdAt: new Date(now - 12 * 3600000).toISOString() }
+          ]
+        }
+      ];
+      savePosts();
+    }
+
+    // Session handling
+    function setSession(user) {
+      currentUser = user;
+      localStorage.setItem('artspace_session', JSON.stringify({ userId: user.userId, username: user.username, displayName: user.displayName }));
+    }
+    function clearSession() {
+      currentUser = null;
+      localStorage.removeItem('artspace_session');
+    }
+    function loadSession() {
+      const sess = localStorage.getItem('artspace_session');
+      if (sess) {
+        try {
+          const data = JSON.parse(sess);
+          const foundUser = users.find(u => u.userId === data.userId);
+          if (foundUser) {
+            currentUser = { userId: foundUser.userId, username: foundUser.username, displayName: foundUser.displayName };
+            return true;
+          }
+        } catch(e) {}
+      }
+      return false;
+    }
+
+    // ---------- CORE APP ACTIONS (with userIds) ----------
+    function addPost(content, imageUrl) {
+      if (!content.trim()) { alert("Please write something about your artwork ✨"); return false; }
+      const newPost = {
+        id: Date.now() + '-' + Math.random().toString(36).substr(2, 6),
+        userId: currentUser.userId,
+        artistName: currentUser.displayName,
+        content: content.trim(),
+        imageUrl: imageUrl.trim() || "",
+        createdAt: new Date().toISOString(),
+        likes: [],
+        comments: []
+      };
+      posts.unshift(newPost);
+      savePosts();
+      updatePostCounter();
+      renderFeed();
+      return true;
+    }
+
+    function toggleLike(postId) {
+      const post = posts.find(p => p.id === postId);
+      if (!post) return;
+      const idx = post.likes.indexOf(currentUser.userId);
+      if (idx === -1) post.likes.push(currentUser.userId);
+      else post.likes.splice(idx, 1);
+      savePosts();
+      renderFeed();
+    }
+
+    function addComment(postId, commentText) {
+      if (!commentText.trim()) { alert("Comment can't be empty — share your artist thoughts!"); return false; }
+      const post = posts.find(p => p.id === postId);
+      if (!post) return false;
+      const newComment = {
+        id: Date.now() + '-' + Math.random().toString(36).substr(2, 8),
+        userId: currentUser.userId,
+        artistName: currentUser.displayName,
+        text: commentText.trim(),
+        createdAt: new Date().toISOString()
+      };
+      post.comments.push(newComment);
+      savePosts();
+      renderFeed();
+      return true;
+    }
+
+    function deleteComment(postId, commentId) {
+      const post = posts.find(p => p.id === postId);
+      if (!post) return;
+      const commentIndex = post.comments.findIndex(c => c.id === commentId);
+      if (commentIndex !== -1 && post.comments[commentIndex].userId === currentUser.userId) {
+        post.comments.splice(commentIndex, 1);
+        savePosts();
+        renderFeed();
+      } else {
+        alert("You can only delete your own comments.");
+      }
+    }
+
+    function resetToDemoData() {
+      seedDefaultUsers();
+      seedDefaultPosts();
+      loadUsers();    // refresh users array
+      loadPosts();    // refresh posts array
+      // If logged in, keep session but ensure current user still exists
+      if (currentUser) {
+        const stillExists = users.find(u => u.userId === currentUser.userId);
+        if (!stillExists) {
+          clearSession();
+          showAuthScreen();
+          return;
+        }
+      }
+      updatePostCounter();
+      renderFeed();
+    }
+
+    // UI Rendering
+    function updatePostCounter() {
+      if (postCounterSpan) postCounterSpan.innerText = `${posts.length} post${posts.length !== 1 ? 's' : ''}`;
+    }
+
+    function renderFeed() {
+      if (!postsContainer) return;
+      const sortedPosts = [...posts].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      if (sortedPosts.length === 0) {
+        postsContainer.innerHTML = `<div class="bg-amber-50/50 rounded-2xl p-8 text-center border border-dashed border-amber-300">
+          <i class="fas fa-paintbrush-pencil text-4xl text-amber-300 mb-2 block"></i>
+          <p class="text-stone-500">No art posts yet. Be the first to share!</p>
+        </div>`;
+        return;
+      }
+      let html = '';
+      for (const post of sortedPosts) {
+        const isLiked = post.likes.includes(currentUser.userId);
+        const likeIconClass = isLiked ? 'fas fa-heart text-red-500' : 'far fa-heart text-stone-500';
+        const likeCount = post.likes.length;
+        const commentCount = post.comments.length;
+        let commentsHtml = '';
+        if (post.comments.length === 0) {
+          commentsHtml = `<p class="text-xs text-stone-400 italic py-1">no comments yet — start a conversation</p>`;
+        } else {
+          commentsHtml = post.comments.map(comment => {
+            const isCommentOwner = comment.userId === currentUser.userId;
+            const deleteBtn = isCommentOwner ? `<button class="delete-comment-btn text-stone-400 hover:text-red-500 transition text-xs ml-2" data-post-id="${post.id}" data-comment-id="${comment.id}"><i class="fas fa-trash-alt"></i></button>` : '';
+            return `<div class="comment-item flex justify-between items-start py-2 px-2 rounded-lg bg-white/50">
+                      <div class="flex-1">
+                        <span class="text-xs font-semibold text-amber-700">${escapeHtml(comment.artistName)}</span>
+                        <p class="text-sm text-stone-700 break-words">${escapeHtml(comment.text)}</p>
+                        <span class="text-[10px] text-stone-400">${formatRelativeTime(comment.createdAt)}</span>
+                      </div>
+                      <div>${deleteBtn}</div>
+                    </div>`;
+          }).join('');
+        }
+        html += `
+          <div class="bg-white rounded-2xl shadow-sm border border-amber-100 overflow-hidden card-hover transition" data-post-id="${post.id}">
+            <div class="p-5 pb-2">
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-full bg-amber-200 flex items-center justify-center text-amber-700"><i class="fas fa-user-astronaut text-sm"></i></div>
+                  <div>
+                    <span class="font-bold text-stone-800">${escapeHtml(post.artistName)}</span>
+                    <span class="text-xs text-stone-400 ml-2">${formatRelativeTime(post.createdAt)}</span>
+                  </div>
+                </div>
+                <i class="fas fa-palette text-amber-300 text-sm"></i>
+              </div>
+              <p class="text-stone-700 mt-2 whitespace-pre-wrap break-words">${escapeHtml(post.content)}</p>
+              ${post.imageUrl ? `<div class="mt-3 rounded-xl overflow-hidden bg-stone-100"><img src="${escapeHtml(post.imageUrl)}" alt="artwork" class="w-full max-h-80 object-cover rounded-xl" onerror="this.onerror=null;this.src='https://placehold.co/600x400/eee/ccc?text=Artwork+preview'"></div>` : ''}
+              <div class="flex items-center gap-6 mt-4 pt-2 border-t border-stone-100">
+                <button class="like-btn flex items-center gap-1 text-sm transition hover:scale-105" data-post-id="${post.id}">
+                  <i class="${likeIconClass}"></i>
+                  <span class="text-stone-600 font-medium">${likeCount}</span>
+                </button>
+                <div class="flex items-center gap-1 text-sm text-stone-500">
+                  <i class="far fa-comment-dots"></i>
+                  <span>${commentCount}</span>
+                </div>
+              </div>
+            </div>
+            <div class="bg-amber-50/30 px-5 pb-3 pt-1 border-t border-amber-100">
+              <div class="max-h-56 overflow-y-auto space-y-1 mb-3" id="comments-list-${post.id}">
+                ${commentsHtml}
+              </div>
+              <div class="flex gap-2 mt-2">
+                <input type="text" placeholder="Add art critique or encouragement..." class="comment-input flex-1 p-2 text-sm border border-stone-200 rounded-xl focus:ring-1 focus:ring-amber-400 outline-none bg-white" data-post-id="${post.id}">
+                <button class="submit-comment-btn bg-amber-500 hover:bg-amber-600 text-white px-3 py-1 rounded-xl text-sm transition flex items-center gap-1" data-post-id="${post.id}">
+                  <i class="fas fa-paper-plane"></i> Post
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      postsContainer.innerHTML = html;
+    }
+
+    // Event delegation for dynamic interactions
+    function attachFeedEvents() {
+      if (!postsContainer) return;
+      postsContainer.addEventListener('click', (e) => {
+        const likeBtn = e.target.closest('.like-btn');
+        if (likeBtn) {
+          const postId = likeBtn.getAttribute('data-post-id');
+          if (postId) toggleLike(postId);
+          return;
+        }
+        const deleteCommentBtn = e.target.closest('.delete-comment-btn');
+        if (deleteCommentBtn) {
+          e.preventDefault();
+          const postId = deleteCommentBtn.getAttribute('data-post-id');
+          const commentId = deleteCommentBtn.getAttribute('data-comment-id');
+          if (postId && commentId) deleteComment(postId, commentId);
+          return;
+        }
+        const submitBtn = e.target.closest('.submit-comment-btn');
+        if (submitBtn) {
+          const postId = submitBtn.getAttribute('data-post-id');
+          const inputField = submitBtn.parentElement?.querySelector('.comment-input');
+          if (postId && inputField) {
+            const commentText = inputField.value.trim();
+            if (commentText) { addComment(postId, commentText); inputField.value = ''; }
+            else alert("Write something before posting.");
+          }
+          return;
+        }
+      });
+      postsContainer.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+          const inputField = e.target.closest('.comment-input');
+          if (inputField) {
+            e.preventDefault();
+            const postId = inputField.getAttribute('data-post-id');
+            const commentText = inputField.value.trim();
+            if (postId && commentText) { addComment(postId, commentText); inputField.value = ''; }
+            else if (!commentText) alert("Please write a comment.");
+          }
+        }
+      });
+    }
+
+    // ---------- AUTH LOGIC ----------
+    function showAuthScreen() {
+      authContainer.classList.remove('hidden');
+      appContainer.classList.add('hidden');
+    }
+    function showAppScreen() {
+      authContainer.classList.add('hidden');
+      appContainer.classList.remove('hidden');
+      if (currentUserDisplaySpan) currentUserDisplaySpan.innerText = currentUser.displayName;
+      renderFeed();
+      updatePostCounter();
+      attachFeedEvents();
+    }
+    function handleLogin() {
+      const username = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value.trim();
+      if (!username) { alert("Enter username"); return; }
+      const user = users.find(u => u.username === username);
+      if (!user) { alert("User not found. Try signing up."); return; }
+      // In demo, password can be anything for default users, but check if custom password matches
+      if (user.password && password !== user.password && !(user.password === "art" && password.length > 0)) {
+        alert("Wrong password. (Hint: default artists accept any password)");
+        return;
+      }
+      setSession({ userId: user.userId, username: user.username, displayName: user.displayName });
+      showAppScreen();
+    }
+    function handleSignup() {
+      const username = document.getElementById('signupUsername').value.trim();
+      const displayName = document.getElementById('signupDisplayName').value.trim() || username;
+      const password = document.getElementById('signupPassword').value.trim();
+      if (!username) { alert("Username required"); return; }
+      if (password.length < 1) { alert("Password required"); return; }
+      if (users.find(u => u.username === username)) { alert("Username already taken"); return; }
+      const newUserId = "user_" + Date.now() + "_" + Math.random().toString(36).substr(2, 4);
+      const newUser = { userId: newUserId, username, displayName, password, createdAt: new Date().toISOString() };
+      users.push(newUser);
+      saveUsers();
+      // Auto login after signup
+      setSession({ userId: newUserId, username, displayName });
+      showAppScreen();
+    }
+    function logout() {
+      clearSession();
+      showAuthScreen();
+    }
+
+    // Toggle auth tabs
+    function toggleAuthTabs(showLogin) {
+      if (showLogin) {
+        loginFormDiv.classList.remove('hidden');
+        signupFormDiv.classList.add('hidden');
+        showLoginBtn.classList.add('border-b-2', 'border-amber-600', 'text-amber-700');
+        showSignupBtn.classList.remove('border-b-2', 'border-amber-600', 'text-amber-700');
+        showSignupBtn.classList.add('text-stone-500');
+      } else {
+        signupFormDiv.classList.remove('hidden');
+        loginFormDiv.classList.add('hidden');
+        showSignupBtn.classList.add('border-b-2', 'border-amber-600', 'text-amber-700');
+        showLoginBtn.classList.remove('border-b-2', 'border-amber-600', 'text-amber-700');
+        showLoginBtn.classList.add('text-stone-500');
+      }
+    }
+
+    // ---------- INITIALIZE APP ----------
+    function init() {
+      loadUsers();
+      loadPosts();
+      const sessionExists = loadSession();
+      if (sessionExists && currentUser) {
+        showAppScreen();
+      } else {
+        showAuthScreen();
+      }
+      // Auth event listeners
+      showLoginBtn.addEventListener('click', () => toggleAuthTabs(true));
+      showSignupBtn.addEventListener('click', () => toggleAuthTabs(false));
+      doLoginBtn.addEventListener('click', handleLogin);
+      doSignupBtn.addEventListener('click', handleSignup);
+      logoutBtn.addEventListener('click', logout);
+      resetDemoBtn.addEventListener('click', () => {
+        if (confirm("Reset entire database (users + posts) to original artist demo?")) {
+          resetToDemoData();
+          if (!currentUser) showAuthScreen();
+          else { renderFeed(); updatePostCounter(); }
+        }
+      });
+      createPostBtn.addEventListener('click', () => {
+        const content = postContent.value.trim();
+        const imgUrl = postImageUrl.value.trim();
+        if (addPost(content, imgUrl)) {
+          postContent.value = '';
+          postImageUrl.value = '';
+        }
+      });
+    }
+    init();
+  </script>
+</body>
+</html>
